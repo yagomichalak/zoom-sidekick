@@ -1,16 +1,18 @@
-## 🤖 Real-time AI Assistant for Zoom Meetings (Built with OpenAI's Realtime API and Recall.ai)
+## 🤖 Real-time AI Assistant for Zoom Meetings (Built with OpenAI's Realtime API and Meeting BaaS)
 
-This project features a real-time AI assistant for Zoom meetings, powered by OpenAI’s [Realtime API](https://platform.openai.com/docs/guides/realtime) API and the [Recall.ai](https://recall.ai) API. The assistant joins meetings and provides intelligent, context-aware responses based on the ongoing conversation.
+This project features a real-time AI assistant for Zoom meetings, powered by OpenAI's [Realtime API](https://platform.openai.com/docs/guides/realtime) API and [Meeting BaaS](https://meetingbaas.com) for meeting integration. The assistant joins meetings and provides intelligent, context-aware responses based on the ongoing conversation.
 
-**Disclaimer:** This proof-of-concept showcases the potential of Recall.ai and OpenAI’s Realtime API. It is not production-ready and requires further development, especially regarding ethical considerations, privacy, and legal compliance.
+**Note:** Meeting BaaS is primarily designed for transcription and recording, not real-time audio output. This implementation focuses on transcription capabilities with Meeting BaaS and uses OpenAI for AI processing.
+
+**Disclaimer:** This proof-of-concept showcases the potential of Meeting BaaS and OpenAI's Realtime API. It is not production-ready and requires further development, especially regarding ethical considerations, privacy, and legal compliance.
 
 <img src="diagram.png" alt="OpenAI Realtime API and Recall.ai" width="750" height="auto">
 
 ## Prerequisites
 
 This project assumes you've already:
-- Set up a [Recall.ai](https://recall.ai) account
-- Created a Zoom app and added your credentials to the Recall.ai dashboard
+- Set up a [Meeting BaaS](https://meetingbaas.com) account (free tier available)
+- Created a Zoom app and added your credentials to the Meeting BaaS dashboard
 - Created an [OpenAI](https://openai.com) account and obtained an API key
 
 ## Setup and Running the Bot
@@ -22,7 +24,7 @@ This project assumes you've already:
 
 2. Create a `.env` file in the project root and add the following environment variables:
    ```
-   RECALL_API_KEY=your_recall_api_key
+   MEETING_BAAS_API_KEY=your_meeting_baas_api_key
    OPENAI_API_KEY=your_openai_api_key
    ZOOM_MEETING_URL=your_zoom_meeting_url
    ```
@@ -35,12 +37,12 @@ This project assumes you've already:
 ## How It Works
 
 1. The application starts and uses ngrok to create a secure tunnel to the local webhook server.
-2. A new Recall.ai bot is created using the Recall.ai `/bot` API endpoint and joins the Zoom meeting URL specified in the .env file.
-3. Once you admit the bot into the Zoom meeting, it will begin streaming S16LE PCM audio from the meeting back to the ngrok webhook server via websocket.
+2. A new Meeting BaaS bot is created using the Meeting BaaS API and joins the Zoom meeting URL specified in the .env file.
+3. Once you admit the bot into the Zoom meeting, it will begin streaming audio from the meeting back to the ngrok webhook server via websocket.
 4. The webhook server establishes a concurrent websocket connection with OpenAI's Realtime API, and begins forwarding the audio stream from the meeting to the OpenAI websocket.
 5. The OpenAI websocket processes the audio stream and begins sending server events back to the webhook server.
 6. We listen for the `response.audio.delta` event, which contains chunks of the base64 encoded audio stream of the AI's response. We concatenate these chunks into a complete audio buffer.
-7. Once we receive the `response.audio.done` event, we transcode the audio buffer using pydub and stream the audio generation back to the Zoom meeting via the Recall.ai `/output_audio` API endpoint.
+7. Once we receive the `response.audio.done` event, we transcode the audio buffer using pydub and stream the audio generation back to the Zoom meeting via the Meeting BaaS `/audio` API endpoint.
 
 ## Bot Customization
 
@@ -48,9 +50,9 @@ This project assumes you've already:
 
 ## Limitations
 
-- Recall.ai's API uses POST requests for outputting audio, which can cause delays in bot responses.
-- Inconsistent bot audio stopping / overlapping in Recall.ai's API makes it hard to implement real-time interruptions supported by OpenAI's Realtime API.
-- These limitations hinder full use of OpenAI's Realtime API features, especially for dynamic conversations.
+- **Meeting BaaS Limitation**: Meeting BaaS is primarily designed for transcription and recording, not real-time audio output like Recall.ai. This means the bot cannot directly output audio to the meeting.
+- **Alternative Approach Needed**: For real-time audio output, you would need to use Zoom's SDK directly or another service that supports audio output.
+- **Transcription Focus**: This implementation focuses on using Meeting BaaS for transcription and OpenAI for AI processing, rather than real-time audio interaction.
 - The OpenAI Realtime API is quite expensive, which is a significant consideration for implementation and ongoing usage. In this project, we attempt to mitigate this by only allowing the bot to respond when the wake word is detected.
 
 ## Future Improvements

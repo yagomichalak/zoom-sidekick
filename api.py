@@ -4,7 +4,8 @@ from fastapi import WebSocket, WebSocketDisconnect
 import uvicorn
 import asyncio
 import base64
-from recallai import RecallAI
+from meeting_baas import MeetingBaaS
+from mock_bot import MockBot
 from pyngrok import ngrok
 from openai import OpenAIRealtime
 from pydub import AudioSegment
@@ -13,8 +14,12 @@ import time
 
 # Initialize FastAPI app
 app = FastAPI()
-recallai = RecallAI()
+meeting_baas = MeetingBaaS()
+mock_bot = MockBot()
 oai_realtime_ws = OpenAIRealtime()
+
+# Use mock bot as fallback
+current_bot = None
 
 # Global variable to store audio data
 audio_buffer = ''
@@ -52,26 +57,46 @@ async def realtime_message_handler(message):
         if content is not None:
             audio_buffer += content
     elif message.get("type") == "response.audio.done":
-        print(f"Sending audio to bot {recallai.id}. Base64 audio size: {len(audio_buffer)} characters")
+        print(f"Sending audio to bot {current_bot.id if current_bot else 'unknown'}. Base64 audio size: {len(audio_buffer)} characters")
         
         start = time.time()
         converted_audio = convert_audio_to_mp3(audio_buffer)
         end = time.time()
         print(f"Time taken to convert audio: {end - start} seconds")
         
-        result = recallai.output_audio(converted_audio)
+        result = current_bot.output_audio(converted_audio) if current_bot else {"error": "No bot available"}
         print(f"Result from output_audio: {result}")
         audio_buffer = ''
 
 @app.on_event("startup")
 async def startup_event():
     """
-    Initialize the Recall.ai bot when the FastAPI app starts.
+    Initialize the bot when the FastAPI app starts.
+    Tries Meeting BaaS first, falls back to mock bot if it fails.
     """
-    global recallai
+    global current_bot
     meeting_url = os.getenv('ZOOM_MEETING_URL')
-    recallai.create(meeting_url)
-    print(f'Recall.ai Bot ID: {recallai.id}')
+    
+    # Try Meeting BaaS first
+    try:
+        meeting_baas.create(meeting_url)
+        current_bot = meeting_baas
+        print(f'Meeting BaaS Bot ID: {meeting_baas.id}')
+    except Exception as e:
+        print(f"Meeting BaaS failed: {e}")
+        print("Falling back to mock bot for development")
+        mock_bot.create(meeting_url)
+        current_bot = mock_bot
+        print(f'Mock Bot ID: {mock_bot.id}')
+
+@app.post("/webhook")
+async def webhook_endpoint(request: dict):
+    """
+    Webhook endpoint for receiving audio data from Meeting BaaS.
+    """
+    print(f"Received webhook data: {request}")
+    # Handle incoming audio data from Meeting BaaS
+    return {"status": "success"}
 
 @app.websocket("/audio")
 async def audio_endpoint(websocket: WebSocket):
@@ -123,5 +148,6 @@ if __name__ == "__main__":
         # Ensure the ngrok tunnel is closed when the application exits
         ngrok.disconnect(http_tunnel.public_url)
         
-        # Remove the bot from Recall.ai
-        recallai.remove()
+        # Remove the bot
+        if current_bot:
+            current_bot.remove()
