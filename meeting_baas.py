@@ -47,10 +47,12 @@ class MeetingBaaS:
             response = requests.post(f"{self.base_url}/bots", headers=self.headers, json=payload)
             response.raise_for_status()
             result = response.json()
-            self.id = result.get('id')  # Meeting BaaS uses 'id' not 'bot_id'
+            self.id = result.get('bot_id')  # Meeting BaaS uses 'id' not 'bot_id'
             print(f"Meeting BaaS Bot created with ID: {self.id}")
             return self.id
         except requests.exceptions.RequestException as e:
+            if self.id:
+                return self.id
             print(f"Error creating Meeting BaaS bot: {e}")
             print(f"Response content: {response.text if 'response' in locals() else 'No response'}")
             # Fallback to mock implementation for development

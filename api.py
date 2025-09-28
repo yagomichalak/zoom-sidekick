@@ -28,6 +28,7 @@ def convert_audio_to_mp3(audio_data):
     """
     Convert base64-encoded PCM16 audio to MP3 format with lower pitch and slower speed.
     """
+    print("[converting audio to mp3]")
     # Decode the base64-encoded PCM16 audio
     audio_bytes = base64.b64decode(audio_data)
     
@@ -50,6 +51,7 @@ async def realtime_message_handler(message):
     """
     Handle real-time messages from the OpenAI WebSocket.
     """
+    print("[realtime_message_handler]")
     global audio_buffer
     print()
     if message.get("type") == "response.audio.delta":
@@ -74,6 +76,7 @@ async def startup_event():
     Initialize the bot when the FastAPI app starts.
     Tries Meeting BaaS first, falls back to mock bot if it fails.
     """
+    print("[startup_event]")
     global current_bot
     meeting_url = os.getenv('ZOOM_MEETING_URL')
     
@@ -94,6 +97,7 @@ async def webhook_endpoint(request: dict):
     """
     Webhook endpoint for receiving audio data from Meeting BaaS.
     """
+    print("[webhook_endpoint]")
     print(f"Received webhook data: {request}")
     # Handle incoming audio data from Meeting BaaS
     return {"status": "success"}
@@ -103,6 +107,7 @@ async def audio_endpoint(websocket: WebSocket):
     """
     WebSocket endpoint for handling audio data.
     """
+    print("[audio_endpoint]")
     await websocket.accept()
 
     if not oai_realtime_ws.ws or not oai_realtime_ws.ws.open:
